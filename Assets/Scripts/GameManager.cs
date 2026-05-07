@@ -1,86 +1,70 @@
 using UnityEngine;
-using System.Collections.Generic;
 using TMPro;
 
 public class GameManager : MonoBehaviour
 {
-    [Header("Prefabs")]
-    [SerializeField] private GameObject caissePrefab;
-    [SerializeField] private GameObject ballPrefab;
+    public static GameManager Instance { get; private set; }
 
-    [Header("Points de spawn")]
-    [SerializeField] private Transform[] caisseSpawns;
-    [SerializeField] private Transform[] ballSpawns;
+    [Header("Progress")]
+    [SerializeField] private int totalToRepair = 3;
+    private int repairedCount = 0;
 
     [Header("UI")]
-    [SerializeField] private TMP_Text scoreText;
+    [SerializeField] private TextMeshProUGUI progressText;
 
-    private List<GameObject> currentCaisses = new List<GameObject>();
-    private List<GameObject> currentBalls = new List<GameObject>();
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
 
-    // Stocke la rotation initiale des caisses
-    private Dictionary<GameObject, Quaternion> initialRotations = new Dictionary<GameObject, Quaternion>();
+        Instance = this;
+    }
 
     void Start()
     {
-        SpawnAll();
+        Debug.Log($"progressText null ? {progressText == null}");
+        Debug.Log($"GameManager.Instance existe ? {Instance != null}");
+    
+        UpdateUI();
     }
 
-    void Update()
+    public void RepairObject(GameObject obj)
     {
-        int tombees = 0;
-
-        foreach (var c in currentCaisses)
+        if (obj == null)
         {
-            if (c == null) continue;
-
-            Quaternion startRot = initialRotations[c];
-
-            float angle = Quaternion.Angle(c.transform.rotation, startRot);
-
-            // Si la caisse est inclinée de plus de 40°
-            if (angle > 40f)
-                tombees++;
+            Debug.LogWarning("RepairObject: obj NULL");
+            return;
         }
 
-        if (scoreText != null)
-            scoreText.text = $"Caisses tombées : {tombees} / {currentCaisses.Count}";
+        repairedCount++;
+
+        Debug.Log($"✔ Réparé: {obj.name} | {repairedCount}/{totalToRepair}");
+
+        Renderer r = obj.GetComponent<Renderer>();
+            if (r != null)
+            {
+                r.material.color = Color.green;
+            }
+
+        UpdateUI();
+
+        if (repairedCount >= totalToRepair)
+        {
+            Debug.Log("🎉 Tous les objets réparés !");
+        }
     }
 
-    public void ResetGame()
+    private void UpdateUI()
     {
-        foreach (var c in currentCaisses)
-            if (c != null) Destroy(c);
-
-        foreach (var b in currentBalls)
-            if (b != null) Destroy(b);
-
-        currentCaisses.Clear();
-        currentBalls.Clear();
-        initialRotations.Clear();
-
-        SpawnAll();
-    }
-
-    private void SpawnAll()
-    {
-        // Spawn des caisses
-        foreach (Transform s in caisseSpawns)
+        if (progressText == null)
         {
-            GameObject caisse = Instantiate(caissePrefab, s.position, s.rotation);
-
-            currentCaisses.Add(caisse);
-
-            // Sauvegarde de la rotation initiale (ex : X = 90°)
-            initialRotations[caisse] = caisse.transform.rotation;
+            Debug.LogError("❌ progressText NON assigné dans GameManager");
+            return;
         }
 
-        // Spawn des balles
-        foreach (Transform s in ballSpawns)
-        {
-            GameObject ball = Instantiate(ballPrefab, s.position, s.rotation);
-
-            currentBalls.Add(ball);
-        }
+        progressText.text = $"{repairedCount} / {totalToRepair}";
     }
 }
